@@ -19,7 +19,7 @@
 
 ## 当前版本与实机验证
 
-当前版本 **1.3 / versionCode 5**。2026-12-06 用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+当前版本 **1.5 / versionCode 7**。2026-12-06 用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
 
 测试设备型号 24122RKC7C，Root + LSPosed。适配依赖应用内部类和方法；其他版本需要独立验证。模块只对大陆范围坐标做转换。关闭模块后强制停止并重开应用可撤销运行时 Hook。
 
@@ -29,7 +29,34 @@
 
 1.2 曾统一拦截该回调内的自杀调用，现已撤销。1.3 在 `onTaskRemoved()` 检查应用当前任务：已有存活的 Piaggio 任务时忽略过期回调；没有存活任务时完整执行原清理与退出逻辑。日志同时确认“ignored stale task removal”和“original task removal and self-kill allowed”两条分支。没有全局屏蔽 `killProcess()`，正常划掉仍保留原退出行为。
 
+## 旅程地图修复与验证
+
+1.5 同时覆盖“您的旅程”概览 `TripFragment.drawMapPolyline()` 和“查看详情”页 `TripDetailFragment.drawMapPolyline()`，逐点转换显示用轨迹，并重建相机边界。详情页 `moveMapMarker()` 同步转换标记位置，调用完成后恢复传入选项的位置，避免复用时重复转换。轨迹持久化数据不改写，保留折线颜色、宽度等样式。
+
+1.4 仅覆盖详情页，遗漏概览页，用户看到的轨迹因此没有变化；1.5 补齐概览入口。实机日志确认概览、详情均执行转换（测试旅程各 182 个点），用户于 2026-12-06 确认轨迹正常。此处描述的点数仅用于说明验证规模，仓库不包含原始轨迹、坐标或手机日志。
+
+## 单独使用英文
+
+应用当前没有找到独立的语言开关，可通过 Android 的按应用语言设置为英文，无需修改手机系统语言。此项是系统设置，不是模块内硬编码。
+
+```powershell
+C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0 --locales en
+C:\adb\adb.exe shell am force-stop it.piaggio.app
+C:\adb\adb.exe shell am start -n it.piaggio.app/com.piaggio.bike.ui.splash.SplashActivity
+```
+
+恢复跟随系统：
+
+```powershell
+C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0
+```
+
+2026-12-06 已在测试设备执行英文设置并重启，界面确认显示 Home、Vehicles、Statistics、Profile、Menu。该设置不会随模块 APK 分发给其他用户，需要在各自设备设置。
+
 ## 版本记录
+
+- 1.5：补齐旅程概览地图，概览与详情纠偏均记录执行，用户确认正常。
+- 1.4：新增旅程详情轨迹、标记及取景范围纠偏，但遗漏概览页。
 
 - 1.3：修正过期任务移除回调导致的新进程退出；用户确认退出、入口和地图正常。
 - 1.2：临时拦截回调内自杀，已由 1.3 取代。
@@ -46,7 +73,7 @@
 gradle assembleDebug
 ```
 
-输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.3 / 5。
+输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.5 / 7。
 
 ### 本次发布 APK 的构建方式
 
@@ -65,5 +92,6 @@ gradle assembleDebug
 ```powershell
 ./build-manual.ps1 -XposedJar C:/deps/api-82.jar -Keystore C:/private/signing.jks
 ```
+
 
 

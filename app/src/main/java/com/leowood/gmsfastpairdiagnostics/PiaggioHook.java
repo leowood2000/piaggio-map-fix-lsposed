@@ -51,10 +51,46 @@ public class PiaggioHook implements IXposedHookLoadPackage {
     XposedBridge.log("[PiaggioFix] restored parking card after home refresh");
    }
   });
+  Class<?> trip=XposedHelpers.findClass("com.piaggio.bike.ui.vehicle.statistics.tabs.activities.trip.TripDetailFragment",l);
+  for(String tripPage:new String[]{"TripFragment","TripDetailFragment"}) {
+  XposedBridge.hookAllMethods(XposedHelpers.findClass("com.piaggio.bike.ui.vehicle.statistics.tabs.activities.trip."+tripPage,l),"drawMapPolyline",new XC_MethodHook(){
+   protected void beforeHookedMethod(MethodHookParam p){
+    Object original=p.args[0];
+    Object copy=XposedHelpers.newInstance(original.getClass());
+    java.util.List<?> points=(java.util.List<?>)XposedHelpers.callMethod(original,"getPoints");
+    Object bounds=XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.google.android.gms.maps.model.LatLngBounds",l),"builder");
+    for(Object point:points){Object converted=convert(point); XposedHelpers.callMethod(copy,"add",converted); XposedHelpers.callMethod(bounds,"include",converted);}
+    for(String name:new String[]{"Width","Color","Geodesic","Visible","ZIndex","Clickable","JointType","Pattern","StartCap","EndCap"}){
+     try{Object value=XposedHelpers.callMethod(original,(name.equals("Geodesic")||name.equals("Visible")||name.equals("Clickable")?"is":"get")+name); XposedHelpers.callMethod(copy,Character.toLowerCase(name.charAt(0))+name.substring(1),value);}catch(Throwable ignored){}
+    }
+    p.args[0]=copy;
+    if(!points.isEmpty())p.args[1]=XposedHelpers.callMethod(bounds,"build");
+    XposedBridge.log("[PiaggioFix] trip polyline corrected points="+points.size());
+   }
+  });
+  }
+  XposedBridge.hookAllMethods(trip,"moveMapMarker",new XC_MethodHook(){
+   protected void beforeHookedMethod(MethodHookParam p){
+    Object options=p.args[0]; Object point=XposedHelpers.callMethod(options,"getPosition");
+
+
+
+    p.setObjectExtra("originalPosition",point);
+    XposedHelpers.callMethod(options,"position",convert(point));
+   }
+   protected void afterHookedMethod(MethodHookParam p){Object point=p.getObjectExtra("originalPosition"); if(point!=null)XposedHelpers.callMethod(p.args[0],"position",point);}
+  });
   FindHubMapHook.install(l,p.processName);
   XposedBridge.log("[PiaggioFix] installed region=false and map correction");
  }
-}
+ private static Object convert(Object point){
+  double a=XposedHelpers.getDoubleField(point,"latitude"),b=XposedHelpers.getDoubleField(point,"longitude");
+  if(!FindHubMapHook.isGcj02Region(a,b))return point;
+  FindHubMapHook.Coordinate c=FindHubMapHook.wgs84ToGcj02(a,b);
+  return XposedHelpers.newInstance(point.getClass(),c.latitude,c.longitude);
+ }}
+
+
 
 
 
