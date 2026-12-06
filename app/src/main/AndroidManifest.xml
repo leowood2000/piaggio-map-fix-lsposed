@@ -1,0 +1,6 @@
+<manifest package="com.leowood.piaggiomapfix" android:versionCode="5" android:versionName="1.3" xmlns:android="http://schemas.android.com/apk/res/android"><uses-sdk android:minSdkVersion="27" android:targetSdkVersion="34"/><application android:label="Piaggio 停车地图修复" android:allowBackup="false"><meta-data android:name="xposedmodule" android:value="true"/><meta-data android:name="xposeddescription" android:value="Piaggio 1.12.6 停车地图入口与 WGS84/GCJ02 显示修正"/><meta-data android:name="xposedminversion" android:value="93"/></application></manifest>
+
+
+
+
+
