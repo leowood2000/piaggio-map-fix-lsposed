@@ -1,0 +1,69 @@
+# Piaggio 停车地图修复（LSPosed）
+
+针对 Piaggio Android `it.piaggio.app` 1.12.6 的实验性模块：恢复最后停车位置入口，并尝试修正中国大陆 Google 地图上的坐标偏移。
+
+## 下载与安装
+
+从本仓库 Releases 下载 APK，安装后在 LSPosed 启用“Piaggio 停车地图修复”，作用域仅选择 Piaggio（`it.piaggio.app`）。强制停止 Piaggio 后重新打开；如框架仍使用旧模块，重启手机。
+
+首页卡片需要应用已有有效停车记录。`Find Me` 是车辆声光寻车，与最后停车位置地图不同。
+
+## 实现
+
+- Hook `DataManager.isChineseUser()`，在 Piaggio 进程返回 `false`。这是应用内判断，不会修改服务器账号国家；它可能影响应用内其他使用该判断的功能。
+- Hook `FindMyBikeFragment.setupMap(LatLng)`，在大陆范围内将停车标记从 WGS-84 转为 GCJ-02；转换后的参数继续用于地图镜头。
+- Hook `Location.getLatitude()/getLongitude()`，仅在调用栈包含 Google 地图或 Piaggio 停车地图页面时转换读数，用于手机蓝点及页面的定位取景。原始 Location 对象和持久化停车记录不被改写。
+- 1.1：标记已添加的停车卡片，在 `HomeFragment.addWidgets()` 完成后检查；如记录有效且没有卡片，则调用应用自带方法补回入口，防止重复添加。
+
+地图纠偏代码改编自 [xiaomi-tag-find-hub-lsposed](https://github.com/leowood2000/xiaomi-tag-find-hub-lsposed) 的 `FindHubMapHook.java`，保留大陆区域判断和 WGS-84 → GCJ-02 算法。源码中仍保留参考项目的 Find Hub 专用 Hook 探测，在 Piaggio 中找不到相应类属于预期日志；实际停车标记 Hook 在 `PiaggioHook.java` 中。
+
+## 当前版本与实机验证
+
+当前版本 **1.3 / versionCode 5**。2026-12-06 用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+
+测试设备型号 24122RKC7C，Root + LSPosed。适配依赖应用内部类和方法；其他版本需要独立验证。模块只对大陆范围坐标做转换。关闭模块后强制停止并重开应用可撤销运行时 Hook。
+
+## 1.3 首次启动退出修复
+
+无地图、地区或卡片 Hook 的诊断版同样复现退出，日志确认如下链路：HyperOS 以 `SwipeUpClean` 杀死旧进程，安排车辆服务重启；新进程收到遗留 `VehicleService.onTaskRemoved()`，原应用调用 `Process.killProcess()` 杀掉自身，形成第一次打开退出、第二次正常的现象。
+
+1.2 曾统一拦截该回调内的自杀调用，现已撤销。1.3 在 `onTaskRemoved()` 检查应用当前任务：已有存活的 Piaggio 任务时忽略过期回调；没有存活任务时完整执行原清理与退出逻辑。日志同时确认“ignored stale task removal”和“original task removal and self-kill allowed”两条分支。没有全局屏蔽 `killProcess()`，正常划掉仍保留原退出行为。
+
+## 版本记录
+
+- 1.3：修正过期任务移除回调导致的新进程退出；用户确认退出、入口和地图正常。
+- 1.2：临时拦截回调内自杀，已由 1.3 取代。
+- 1.1：首页刷新后补回停车入口。
+- 1.0：地区判断与停车地图坐标纠偏。
+
+## 构建
+
+### Gradle
+
+需要 JDK 17、Android SDK Platform 34、Gradle 8.9，配置 `ANDROID_HOME` 或本地 `local.properties`。本仓库不包含 Gradle wrapper。
+
+```shell
+gradle assembleDebug
+```
+
+输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.3 / 5。
+
+### 本次发布 APK 的构建方式
+
+本次 APK 使用 JDK 11 和 Android Build Tools 34.0.0 手动编译（javac → jar → d8 → aapt → jar 注入 classes.dex → apksigner），对应 `build-manual.ps1`。脚本需要外部 Xposed API 82 JAR 和私有签名文件，不在仓库内分发。Release 中 APK 使用本次本地生成的调试证书签名，签名密钥不会上传；自行构建的 APK 可能无法覆盖安装该 APK。
+
+## 文件
+
+- `app/src/main/java/.../PiaggioHook.java`：Piaggio 入口、区域判断与卡片补回。
+- `app/src/main/java/.../FindHubMapHook.java`：参考项目地图纠偏实现及大陆范围保护。
+- `app/src/main/assets/xposed_init`：LSPosed 模块入口。
+
+本仓库不包含 Piaggio 原始 APK、反编译代码、手机数据或签名私钥。未附加新的开源许可；参考代码的使用权以原项目授权为准。
+
+手动构建示例（PowerShell，设置 JAVA_HOME、ANDROID_HOME 和 PIAGGIO_KEYSTORE_PASSWORD）：
+
+```powershell
+./build-manual.ps1 -XposedJar C:/deps/api-82.jar -Keystore C:/private/signing.jks
+```
+
+
