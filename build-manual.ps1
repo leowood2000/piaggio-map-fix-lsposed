@@ -11,8 +11,8 @@ Copy-Item "$p/dex/classes.dex" "$p/classes.dex" -Force
 Push-Location $p
 & jar uf unsigned.apk classes.dex
 Pop-Location
-& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" sign --ks $Keystore --ks-pass "env:PIAGGIO_KEYSTORE_PASSWORD" --out "$p/build/piaggio-map-fix-1.5.apk" "$p/unsigned.apk"
-& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" verify "$p/build/piaggio-map-fix-1.5.apk"
+& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" sign --ks $Keystore --ks-pass "env:PIAGGIO_KEYSTORE_PASSWORD" --out "$p/build/piaggio-map-fix-1.6.apk" "$p/unsigned.apk"
+& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" verify "$p/build/piaggio-map-fix-1.6.apk"
 
 
 

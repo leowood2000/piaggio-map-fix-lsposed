@@ -19,7 +19,7 @@
 
 ## 当前版本与实机验证
 
-当前版本 **1.5 / versionCode 7**。2026-12-06 用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+当前版本 **1.6 / versionCode 8**。1.5 于 2026-12-06 经用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
 
 测试设备型号 24122RKC7C，Root + LSPosed。适配依赖应用内部类和方法；其他版本需要独立验证。模块只对大陆范围坐标做转换。关闭模块后强制停止并重开应用可撤销运行时 Hook。
 
@@ -53,8 +53,21 @@ C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0
 
 2026-12-06 已在测试设备执行英文设置并重启，界面确认显示 Home、Vehicles、Statistics、Profile、Menu。该设置不会随模块 APK 分发给其他用户，需要在各自设备设置。
 
+## 行程断连诊断（1.6）
+
+只读观察车辆连接和行程生命周期，不改变断连、点火或切段行为。记录车辆连接/断连、PMP3 连接与认证超时、点火状态，以及实际行程开始和结束。每条事件同时写入 LSPosed 日志和 Piaggio 私有目录中的 `files/piaggio-trip-diagnostics.log`；单文件超过 128 KiB 时轮换为 `.old.log`，最多保留两份。
+
+每条日志包含时间、进程号、屏幕交互状态、蓝牙开关状态和 GATT 连接数量。不会记录位置、VIN、蓝牙 MAC 或车辆数据帧。没有定时轮询、额外定位、蓝牙扫描或 WakeLock，也没有挂钩高频 `onDataReceived`。
+
+Root 设备可用以下命令读取：
+
+```powershell
+C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-diagnostics.log"
+```
+
 ## 版本记录
 
+- 1.6：新增低频车辆断连、点火状态和行程生命周期诊断，本地滚动日志不包含位置或车辆标识。
 - 1.5：补齐旅程概览地图，概览与详情纠偏均记录执行，用户确认正常。
 - 1.4：新增旅程详情轨迹、标记及取景范围纠偏，但遗漏概览页。
 
@@ -73,7 +86,7 @@ C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0
 gradle assembleDebug
 ```
 
-输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.5 / 7。
+输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.6 / 8。
 
 ### 本次发布 APK 的构建方式
 
@@ -95,3 +108,5 @@ gradle assembleDebug
 
 
 
+
+> AI生成
