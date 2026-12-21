@@ -148,7 +148,75 @@ public class PiaggioHook implements IXposedHookLoadPackage {
      protected void beforeHookedMethod(MethodHookParam param){diag("pmp3.authentication-timeout","");}
     });
    }catch(Throwable t){hookError("PMP3 disconnect diagnostics",t);}
-   diag("diagnostics.installed","module=1.6");
+   installGattDiagnostics(loader);
+   diag("diagnostics.installed","module=1.7");
+  }
+
+  private static void installGattDiagnostics(ClassLoader loader){
+   try{
+    Class<?> callback=XposedHelpers.findClass("com.hella.pmp3lib.BLE$17",loader);
+    XposedHelpers.findAndHookMethod(callback,"onConnectionStateChange",android.bluetooth.BluetoothGatt.class,int.class,int.class,new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){
+      int status=(Integer)param.args[1];
+      int newState=(Integer)param.args[2];
+      diag("gatt.state","gatt="+gattId(param.args[0])+" status="+status+" statusHex=0x"+Integer.toHexString(status)+" newState="+newState+" state="+connectionStateName(newState));
+     }
+    });
+   }catch(Throwable t){hookError("BLE.17.onConnectionStateChange",t);}
+   try{
+    final Class<?> ble=XposedHelpers.findClass("com.hella.pmp3lib.BLE",loader);
+    XposedBridge.hookAllMethods(ble,"onConnected",new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){diag("ble.connected",bleState(param.thisObject));}
+    });
+    XposedBridge.hookAllMethods(ble,"onDisconnected",new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){diag("ble.disconnected",bleState(param.thisObject));}
+    });
+    XposedBridge.hookAllMethods(ble,"onConnectionTimeout",new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){diag("ble.connection-timeout",bleState(param.thisObject));}
+    });
+   }catch(Throwable t){hookError("BLE connection lifecycle",t);}
+   try{
+    XposedBridge.hookAllMethods(android.bluetooth.BluetoothGatt.class,"disconnect",new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){diag("gatt.disconnect","gatt="+gattId(param.thisObject)+" caller="+callerSummary());}
+    });
+   }catch(Throwable t){hookError("BluetoothGatt.disconnect",t);}
+   try{
+    XposedBridge.hookAllMethods(android.bluetooth.BluetoothGatt.class,"close",new XC_MethodHook(){
+     protected void beforeHookedMethod(MethodHookParam param){diag("gatt.close","gatt="+gattId(param.thisObject)+" caller="+callerSummary());}
+    });
+   }catch(Throwable t){hookError("BluetoothGatt.close",t);}
+  }
+
+  private static String bleState(Object ble){
+   return "session="+XposedHelpers.getStaticIntField(ble.getClass(),"connectionSessionNum")
+    +" retry="+XposedHelpers.getIntField(ble,"retryConnectAttempt")
+    +" lastConnecting="+XposedHelpers.getBooleanField(ble,"isLastStateConnecting");
+  }
+
+  private static String gattId(Object gatt){
+   return gatt==null?"null":Integer.toHexString(System.identityHashCode(gatt));
+  }
+
+  private static String connectionStateName(int state){
+   switch(state){
+    case android.bluetooth.BluetoothProfile.STATE_DISCONNECTED:return "DISCONNECTED";
+    case android.bluetooth.BluetoothProfile.STATE_CONNECTING:return "CONNECTING";
+    case android.bluetooth.BluetoothProfile.STATE_CONNECTED:return "CONNECTED";
+    case android.bluetooth.BluetoothProfile.STATE_DISCONNECTING:return "DISCONNECTING";
+    default:return "UNKNOWN";
+   }
+  }
+
+  private static String callerSummary(){
+   StringBuilder result=new StringBuilder();
+   for(java.lang.StackTraceElement frame:Thread.currentThread().getStackTrace()){
+    String className=frame.getClassName();
+    if(!className.startsWith("com.hella.pmp3lib.")&&!className.startsWith("com.piaggio.bike."))continue;
+    if(result.length()>0)result.append(" <- ");
+    result.append(className).append('.').append(frame.getMethodName()).append(':').append(frame.getLineNumber());
+    if(result.length()>=320)break;
+   }
+   return result.length()==0?"unknown":result.toString();
   }
 
   private static String eventName(Object event){
@@ -166,7 +234,7 @@ public class PiaggioHook implements IXposedHookLoadPackage {
    try{
     android.content.Context app=android.app.AndroidAppHelper.currentApplication();
     String time=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS",java.util.Locale.US).format(new java.util.Date());
-    String line="[PiaggioTripDiag] "+time+" "+event+" pid="+android.os.Process.myPid()+" "+deviceSnapshot(app)+(detail==null||detail.length()==0?"":" "+detail);
+    String line="[PiaggioTripDiag] "+time+" "+event+" pid="+android.os.Process.myPid()+" elapsedMs="+android.os.SystemClock.elapsedRealtime()+" thread="+Thread.currentThread().getName()+" "+deviceSnapshot(app)+(detail==null||detail.length()==0?"":" "+detail);
     XposedBridge.log(line);
     synchronized(DIAG_LOCK){appendDiagnostic(app,line);}
    }catch(Throwable t){XposedBridge.log("[PiaggioTripDiag] logging failed: "+t);}

@@ -1,4 +1,4 @@
-<manifest package="com.leowood.piaggiomapfix" android:versionCode="8" android:versionName="1.6" xmlns:android="http://schemas.android.com/apk/res/android"><uses-sdk android:minSdkVersion="27" android:targetSdkVersion="34"/><application android:label="Piaggio 停车地图修复" android:allowBackup="false"><meta-data android:name="xposedmodule" android:value="true"/><meta-data android:name="xposeddescription" android:value="Piaggio 1.12.6 停车地图修正与低频行程断连诊断"/><meta-data android:name="xposedminversion" android:value="93"/></application></manifest>
+<manifest package="com.leowood.piaggiomapfix" android:versionCode="9" android:versionName="1.7" xmlns:android="http://schemas.android.com/apk/res/android"><uses-sdk android:minSdkVersion="27" android:targetSdkVersion="34"/><application android:label="Piaggio 停车地图修复" android:allowBackup="false"><meta-data android:name="xposedmodule" android:value="true"/><meta-data android:name="xposeddescription" android:value="Piaggio 1.12.6 停车地图修正与低频行程/GATT 断连诊断"/><meta-data android:name="xposedminversion" android:value="93"/></application></manifest>
 
 
 

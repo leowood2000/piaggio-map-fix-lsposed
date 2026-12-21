@@ -19,7 +19,7 @@
 
 ## 当前版本与实机验证
 
-当前版本 **1.6 / versionCode 8**。1.5 于 2026-12-06 经用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+当前版本 **1.7 / versionCode 9**。1.5 于 2026-12-06 经用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
 
 测试设备型号 24122RKC7C，Root + LSPosed。适配依赖应用内部类和方法；其他版本需要独立验证。模块只对大陆范围坐标做转换。关闭模块后强制停止并重开应用可撤销运行时 Hook。
 
@@ -53,9 +53,16 @@ C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0
 
 2026-12-06 已在测试设备执行英文设置并重启，界面确认显示 Home、Vehicles、Statistics、Profile、Menu。该设置不会随模块 APK 分发给其他用户，需要在各自设备设置。
 
-## 行程断连诊断（1.6）
+## 行程断连诊断（1.6–1.7）
 
 只读观察车辆连接和行程生命周期，不改变断连、点火或切段行为。记录车辆连接/断连、PMP3 连接与认证超时、点火状态，以及实际行程开始和结束。每条事件同时写入 LSPosed 日志和 Piaggio 私有目录中的 `files/piaggio-trip-diagnostics.log`；单文件超过 128 KiB 时轮换为 `.old.log`，最多保留两份。
+
+1.7 针对 Piaggio 1.12.6 实际使用的 `com.hella.pmp3lib.BLE$17` 增加底层诊断：
+
+- `gatt.state`：记录 `onConnectionStateChange()` 的原始十进制/十六进制 `status`、`newState` 及匿名 GATT 会话 ID；不凭状态码单独推断用户熄火。
+- `ble.connected`、`ble.disconnected`、`ble.connection-timeout`：记录 BLE 连接会话号、重试次数及是否处于连接中。
+- `gatt.disconnect`、`gatt.close`：记录 Piaggio/Hella 调用栈，区分应用主动调用与底层断开后的清理。
+- 所有诊断行新增开机累计毫秒 `elapsedMs` 和线程名，便于判断冻结、延迟回调及事件顺序。
 
 每条日志包含时间、进程号、屏幕交互状态、蓝牙开关状态和 GATT 连接数量。不会记录位置、VIN、蓝牙 MAC 或车辆数据帧。没有定时轮询、额外定位、蓝牙扫描或 WakeLock，也没有挂钩高频 `onDataReceived`。
 
@@ -67,6 +74,7 @@ C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-d
 
 ## 版本记录
 
+- 1.7：新增 GATT 原始状态、BLE 会话/重试状态及断连调用来源诊断；只观察，不改变连接和行程行为。
 - 1.6：新增低频车辆断连、点火状态和行程生命周期诊断，本地滚动日志不包含位置或车辆标识。
 - 1.5：补齐旅程概览地图，概览与详情纠偏均记录执行，用户确认正常。
 - 1.4：新增旅程详情轨迹、标记及取景范围纠偏，但遗漏概览页。
@@ -86,7 +94,7 @@ C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-d
 gradle assembleDebug
 ```
 
-输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.6 / 8。
+输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.7 / 9。
 
 ### 本次发布 APK 的构建方式
 
