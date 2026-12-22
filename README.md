@@ -72,6 +72,12 @@ Root 设备可用以下命令读取：
 C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-diagnostics.log"
 ```
 
+### 2026-12-22 排查归档
+
+[Medley 150 Euro 5：BLE 行程分段与 HID Host 运行时注册排查](docs/diagnostics/2026-12-22-ble-trip-split-hid.md)
+
+记录了从 `0x08` 分段追到车机经典 HID 重连的完整证据链。已排除启停开关、配对错误、输入设备策略、蓝牙重启、小米快连和强杀 App；本次高置信根因是 PMP3 未进入 `HidHostService` 运行时设备表，系统对车机主动入站 HID 直接拆除，随后 HID 周期伴随约 2.9 秒 BLE 停顿并触发 3 秒监督超时。文档也说明了为什么重新开启一次“输入设备”能补建记录、冷启动验证结果以及下次复发时的采集与判定顺序。
+
 ## 版本记录
 
 - 1.7：新增 GATT 原始状态、BLE 会话/重试状态及断连调用来源诊断；只观察，不改变连接和行程行为。
