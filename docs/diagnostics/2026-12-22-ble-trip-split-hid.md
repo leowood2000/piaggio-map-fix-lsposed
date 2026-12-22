@@ -72,7 +72,9 @@ Android 15 同源 `HidHostService` 维护一个进程内 `mInputDevices` 表。�
 - [`btif_hh.cc`](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/tags/android-15.0.0_r1/system/btif/src/btif_hh.cc)：入站连接检查运行时设备状态；成功取得 HID 描述符后写入持久化记录。
 - [`btif_profile_storage.cc`](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/tags/android-15.0.0_r1/system/btif/src/btif_profile_storage.cc)：HID Host 启动时从 `bt_config.conf` 载入已保存的 HID 设备。
 
-本机持久化配置在 14:12:49 更新，包含 `HidDbVersion=1`、`HidAttrMask`、`HidSubClass=128`、HID 描述符和 `HidReConnectAllowed=1`。这说明一次成功的手机主动 HID 连接把缺失的 HID 信息补齐，之后重启蓝牙即可自动载入。
+本机持久化配置在 14:12:49 更新，包含 `HidDbVersion=1`、`HidAttrMask`、`HidSubClass=128`、HID 描述符和 `HidReConnectAllowed=1`；当前（16:17）复查时这些字段仍在。
+
+证据边界：排查中没有保存 14:12 之前的 `bt_config.conf` 快照，因此**不能断言以前磁盘上一定没有这段 HID 记录**。可能存在两种情况：原来磁盘缺少记录，成功连接后写入；或磁盘原本已有记录，但启动／入站时没有载入运行时表。能够确定的是，一次成功的手机主动 HID 连接建立了运行时条目，并将 HID 信息写入或刷新到配置；之后重启蓝牙即可自动载入。
 
 完整影响链：
 
@@ -82,7 +84,7 @@ Android 15 同源 `HidHostService` 维护一个进程内 `mInputDevices` 表。�
 4. Piaggio App 在断连回调后几十毫秒内结束并保存当前行程，没有重连宽限。
 5. 重连后 App 先收到 `ignition=false`，数秒后收到 `ignition=true`，开始新行程，最终表现为两段或三段。
 
-归因置信度：高。运行时设备表为空、HCI 拆除方向、策略值、持久化时间、重新开启后持续连接以及蓝牙重启后的自动载入，彼此一致。局限是中午没有保留 Java 层 `logcat`，因此无法逐字证明当时命中哪一个具体 `nativeDisconnect` 调用点；但已排除“连接后被正常断开并清空”。
+归因置信度：运行时注册缺失这一层为高。运行时设备表为空、HCI 拆除方向、策略值、重新开启后持续连接以及蓝牙重启后的自动载入，彼此一致；但未保留中午 Java 层 `logcat`，无法逐字证明具体 `nativeDisconnect` 调用点或更早的载入失败点。又因缺少 14:12 前的 `bt_config.conf` 快照，无法区分“磁盘最初缺少 HID 字段”与“磁盘已有字段但运行时未登记”。可以排除的是“连接后正常断开并从运行时表清理”，因为后续普通断开后条目仍保留。
 
 ## 已排除或只算次生因素
 
