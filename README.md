@@ -1,10 +1,20 @@
 # Piaggio 停车地图修复（LSPosed）
 
-针对 Piaggio Android `it.piaggio.app` 1.12.6 的实验性模块：恢复最后停车位置入口，并尝试修正中国大陆 Google 地图上的坐标偏移。
+适用于 Piaggio Android `it.piaggio.app` 的实验性模块，提供停车入口、地图纠偏和 Medley 150 Euro 5 的 MIA 蓝牙重连修复。
 
 ## 下载与安装
 
-从本仓库 Releases 下载 APK，安装后在 LSPosed 启用“Piaggio 停车地图修复”，作用域仅选择 Piaggio（`it.piaggio.app`）。强制停止 Piaggio 后重新打开；如框架仍使用旧模块，重启手机。
+从 [v1.8 Release](https://github.com/leowood2000/piaggio-map-fix-lsposed/releases/tag/v1.8) 下载 APK。安装后在 LSPosed 启用“Piaggio 停车地图修复”，作用域仅选择 Piaggio（`it.piaggio.app`）。在停车且行程已结束时重启 Piaggio，让框架加载新模块。
+
+升级前请核对签名。v1.8 与实测设备上的 1.7 使用同一证书。公开的 v1.5、v1.6 使用其他证书，升级时需先卸载旧的地图模块（`com.leowood.piaggiomapfix`），安装 v1.8 后重新勾选作用域。保留 Piaggio 主应用和数据。
+
+## 日常使用
+
+1. 首次使用按 Piaggio 的流程配对并成功连接一次。在手机上开启蓝牙与定位，允许 Piaggio 使用附近设备和位置权限。
+2. 手机重启或手动划掉应用后，在车旁打开 Piaggio 首页。看到车辆服务通知后可以切到后台或锁屏，保留该任务。通常仪表点亮后会自动尝试连接。
+3. 出发前看通知。出现 `Connected` 表示通信已建立，App 根据车机点火状态开始记录。若仍显示 `Disconnected`，先回到首页，必要时点击连接按钮。仅靠近停放中的车辆也可能连上，点火关闭时 App 会等待。
+
+参见 [Piaggio 官方手册的 Connections after pairing](https://www.piaggio.com/gb_EN/app/manual/)。
 
 首页卡片需要应用已有有效停车记录。`Find Me` 是车辆声光寻车，与最后停车位置地图不同。
 
@@ -19,7 +29,17 @@
 
 ## 当前版本与实机验证
 
-当前版本 **1.7 / versionCode 9**。1.5 于 2026-12-06 经用户确认：Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+当前版本 **1.8 / versionCode 10**。1.5 于 2026-12-06 经用户确认，Piaggio 1.12.6 的首页停车入口、点入后的停车地图定位、划掉退出均正常。
+
+### 1.8 自动重连与耗电
+
+实测组合为 Redmi K80、Android 15、HyperOS 2、Piaggio 1.12.7 和 Medley 150 Euro 5。PMP3 是 App 连接这台车的 MIA 通信模块时使用的协议实现。
+
+- 旧版诊断中，多次连接超时后只看到 `disconnect()`，缺少相应的 `close()`。随后出现成批的 `0x101`，重启 App 后恢复。客户端资源累积是待验证的原因，错误码本身只能说明通用失败。
+- Piaggio 1.12.7 的 SDK 在连接约 15 秒超时后调用断开。模块再等待 1.2 秒，给正常断开回调留出清理时间。若超时对象仍需清理，模块核对对象和连接状态，再释放旧客户端，并忽略该对象迟到的连接与服务发现回调。
+- 原车机服务收到已配对 PMP3 的经典蓝牙上线事件，且初次扫描未找到车、连接器空闲、绑定车辆匹配时，调用 App 自带的扫描流程。按已保存的 BLE 地址过滤，沿用 10 秒上限，每 60 秒最多补扫一次。冷却期结束后仍需新的上线事件。
+- 移除 1.6–1.7 的详细行程日志和逐次蓝牙状态查询。恢复逻辑由蓝牙事件触发。一次补扫会短暂用电，实际影响随车机上线次数、信号和 App 自身重试变化。
+- 实机验证了覆盖升级、LSPosed 加载、首页和车辆连接。一次约 7 分钟的观察中，系统记录了 1 次扫描，耗时 494 毫秒，进程经历断开后成功重连。当时点火关闭。模拟测试覆盖超时回收、已恢复连接保护、手动断开、配对和重扫限频。长时间待机后点火起录、全天耗电和故障复发率仍需实车验证。
 
 测试设备型号 24122RKC7C，Root + LSPosed。适配依赖应用内部类和方法；其他版本需要独立验证。模块只对大陆范围坐标做转换。关闭模块后强制停止并重开应用可撤销运行时 Hook。
 
@@ -53,7 +73,7 @@ C:\adb\adb.exe shell cmd locale set-app-locales it.piaggio.app --user 0
 
 2026-12-06 已在测试设备执行英文设置并重启，界面确认显示 Home、Vehicles、Statistics、Profile、Menu。该设置不会随模块 APK 分发给其他用户，需要在各自设备设置。
 
-## 行程断连诊断（1.6–1.7）
+## 历史版本的行程断连诊断（仅 1.6–1.7）
 
 只读观察车辆连接和行程生命周期，不改变断连、点火或切段行为。记录车辆连接/断连、PMP3 连接与认证超时、点火状态，以及实际行程开始和结束。每条事件同时写入 LSPosed 日志和 Piaggio 私有目录中的 `files/piaggio-trip-diagnostics.log`；单文件超过 128 KiB 时轮换为 `.old.log`，最多保留两份。
 
@@ -80,6 +100,7 @@ C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-d
 
 ## 版本记录
 
+- 1.8 增加超时客户端清理和已绑定车辆的事件触发补扫，精简蓝牙日志。
 - 1.7：新增 GATT 原始状态、BLE 会话/重试状态及断连调用来源诊断；只观察，不改变连接和行程行为。
 - 1.6：新增低频车辆断连、点火状态和行程生命周期诊断，本地滚动日志不包含位置或车辆标识。
 - 1.5：补齐旅程概览地图，概览与详情纠偏均记录执行，用户确认正常。
@@ -100,14 +121,15 @@ C:\adb\adb.exe shell su -c "cat /data/user/0/it.piaggio.app/files/piaggio-trip-d
 gradle assembleDebug
 ```
 
-输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.7 / 9。
+输出在 `app/build/outputs/apk/debug/`。Gradle 配置版本为 1.8 / 10。
 
-### 本次发布 APK 的构建方式
+### 发布 APK 的构建方式
 
-本次 APK 使用 JDK 11 和 Android Build Tools 34.0.0 手动编译（javac → jar → d8 → aapt → jar 注入 classes.dex → apksigner），对应 `build-manual.ps1`。脚本需要外部 Xposed API 82 JAR 和私有签名文件，不在仓库内分发。Release 中 APK 使用本次本地生成的调试证书签名，签名密钥不会上传；自行构建的 APK 可能无法覆盖安装该 APK。
+1.8 使用 JDK 11 和 Android Build Tools 34.0.0 手动编译（javac → jar → d8 → aapt → jar 注入 classes.dex → apksigner），对应 `build-manual.ps1`。脚本需要外部 Xposed API 82 JAR 和私有签名文件。测试机上的 1.7 与 1.8 使用同一证书。其他构建请先核对证书。
 
 ## 文件
 
+- `app/src/main/java/.../Pmp3Recovery.java` 负责蓝牙连接超时清理和车机上线补扫。
 - `app/src/main/java/.../PiaggioHook.java`：Piaggio 入口、区域判断与卡片补回。
 - `app/src/main/java/.../FindHubMapHook.java`：参考项目地图纠偏实现及大陆范围保护。
 - `app/src/main/assets/xposed_init`：LSPosed 模块入口。

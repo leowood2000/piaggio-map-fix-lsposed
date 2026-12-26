@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$XposedJar,[Parameter(Mandatory=$true)][string]$Keystore)
 $ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
 $env:PATH="$env:JAVA_HOME\bin;$env:PATH"
 $p=$PSScriptRoot
 New-Item -ItemType Directory -Force "$p/classes","$p/dex","$p/build" | Out-Null
@@ -11,8 +12,8 @@ Copy-Item "$p/dex/classes.dex" "$p/classes.dex" -Force
 Push-Location $p
 & jar uf unsigned.apk classes.dex
 Pop-Location
-& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" sign --ks $Keystore --ks-pass "env:PIAGGIO_KEYSTORE_PASSWORD" --out "$p/build/piaggio-map-fix-1.7.apk" "$p/unsigned.apk"
-& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" verify "$p/build/piaggio-map-fix-1.7.apk"
+& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" sign --ks $Keystore --ks-pass "env:PIAGGIO_KEYSTORE_PASSWORD" --out "$p/build/piaggio-map-fix-1.8.apk" "$p/unsigned.apk"
+& "$env:ANDROID_HOME\build-tools\34.0.0\apksigner.bat" verify "$p/build/piaggio-map-fix-1.8.apk"
 
 
 
